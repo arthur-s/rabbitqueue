@@ -336,17 +336,39 @@ def test_single_and_2way_and_3way_comparison_reports(tmp_path: Path) -> None:
         vip_sla=97.8,
     )
 
-    # Single run reports for both PostgreSQL and RabbitMQ runs
+    # Single run reports for both PostgreSQL and RabbitMQ runs (Russian presentation layer)
     for run_dir in (run_pg, run_tiered, run_pt):
-        html = build_single_run_report(run_dir)
-        assert html.exists()
-        assert (run_dir / "report.md").exists()
+        html_path = build_single_run_report(run_dir)
+        assert html_path.exists()
+        md_path = run_dir / "report.md"
+        assert md_path.exists()
         assert len(list((run_dir / "charts").glob("*.png"))) == 5
+
+        html_text = html_path.read_text(encoding="utf-8")
+        md_text = md_path.read_text(encoding="utf-8")
+        assert '<html lang="ru">' in html_text
+        assert "guide-box" in html_text
+        assert "kpi-hint" in html_text
+        assert "chart-note" in html_text
+        assert "minmax(340px, 1fr)" in html_text
+        assert "P1: Базовая нагрузка (baseline)" in html_text
+        assert "P2: Шторм шумного соседа (bulk vs OTP)" in html_text
+        assert "Что означает" in html_text
+        assert "Ключевые показатели (KPI)" in md_text
+        assert "P1: Базовая нагрузка (baseline)" in md_text
+
+    rmq_html = (run_tiered / "report.html").read_text(encoding="utf-8")
+    assert "Топология очередей RabbitMQ" in rmq_html
+    assert "Память брокера RabbitMQ в конце теста (МБ)" in rmq_html
+
+    pg_html = (run_pg / "report.html").read_text(encoding="utf-8")
+    assert "Мёртвых кортежей в конце теста (dead tuples)" in pg_html
 
     # 2-way comparison: PostgreSQL vs RabbitMQ tiered
     comp2 = tmp_path / "compare_2way"
     comp2_html = build_comparison_report(run_pg, run_tiered, comp2)
     assert comp2_html.exists()
+    assert '<html lang="ru">' in comp2_html.read_text(encoding="utf-8")
     assert (comp2 / "comparison.md").exists()
     assert (comp2 / "charts" / "compare_latency.png").exists()
     assert (comp2 / "charts" / "compare_fairness_sla.png").exists()
@@ -356,6 +378,8 @@ def test_single_and_2way_and_3way_comparison_reports(tmp_path: Path) -> None:
     comp3_html = build_comparison_report(run_pg, run_tiered, comp3, run_c=run_pt)
     assert comp3_html.exists()
     md3 = (comp3 / "comparison.md").read_text(encoding="utf-8")
+    assert "Сравнение бэкендов" in md3
+    assert "Индекс справедливости Bulk (Jain)" in md3
     assert "postgres" in md3
     assert "rabbitmq-tiered" in md3
     assert "rabbitmq-per-tenant" in md3
