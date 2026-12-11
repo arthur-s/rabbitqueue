@@ -116,10 +116,14 @@ async def test_tiered_management_api_health_stats(tiered_backend: RabbitQueueBac
     c1 = await tiered_backend.claim_next("w-health", LEASE, tx_reserved_channels=2)
     assert c1 is not None
 
-    # RabbitMQ Management stats refresh every 1s (collect_statistics_interval=1000)
+    # RabbitMQ Management stats refresh asynchronously after queue creation
     health = await tiered_backend.get_health_stats()
-    for _ in range(25):
-        if health.connections_count >= 1 and health.messages_unacked >= 1:
+    for _ in range(60):
+        if (
+            health.connections_count >= 1
+            and health.messages_ready == 4
+            and health.messages_unacked == 1
+        ):
             break
         await asyncio.sleep(0.1)
         health = await tiered_backend.get_health_stats()
