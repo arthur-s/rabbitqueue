@@ -130,6 +130,7 @@ class RabbitQueueBackend:
         # Active local unacked deliveries keyed by (message_id, channel_id)
         self._in_flight: dict[tuple[int, int], InFlightDelivery] = {}
         self._sched_lock = asyncio.Lock()
+        self._stats_lock = asyncio.Lock()
         self._worker_locks: dict[str, asyncio.Lock] = {}
         self._last_broker_sync_mono: float = 0.0
 
@@ -422,16 +423,11 @@ class RabbitQueueBackend:
             return
         self._last_broker_sync_mono = now_mono
 
-        ch = await self._conn.get_stats_channel()
         for acct_id in sorted(self.accounts):
             for lane in (Lane.TRANSACTIONAL, Lane.BULK):
                 q_name = per_tenant_queue_name(acct_id, lane)
-                try:
-                    q = await ch.declare_queue(q_name, passive=True)
-                    if int(q.declaration_result.message_count or 0) > 0:
-                        self.state.mark_queue_active(acct_id, lane)
-                except Exception:  # noqa: BLE001
-                    pass
+                if await self._passive_queue_count(q_name) > 0:
+                    self.state.mark_queue_active(acct_id, lane)
 
     async def _pull_sms_tiered(
         self,
@@ -965,12 +961,15 @@ class RabbitQueueBackend:
         return dict(self.accounts)
 
     async def _passive_queue_count(self, queue_name: str) -> int:
-        ch = await self._conn.get_stats_channel()
-        try:
-            q = await ch.declare_queue(queue_name, passive=True)
-            return int(q.declaration_result.message_count or 0)
-        except Exception:  # noqa: BLE001
-            return 0
+        """Query live ready message count directly via aiormq, bypassing RobustChannel cache."""
+        async with self._stats_lock:
+            ch = await self._conn.get_stats_channel()
+            try:
+                raw_ch = await ch.get_underlay_channel()
+                ok = await raw_ch.queue_declare(queue_name, passive=True)
+                return int(ok.message_count or 0)
+            except Exception:  # noqa: BLE001
+                return 0
 
     async def get_status_counts(self) -> dict[str, int]:
         """Return live message status counts combining AMQP queue depths and lifecycle counters."""

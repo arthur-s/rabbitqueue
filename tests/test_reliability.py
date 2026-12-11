@@ -225,3 +225,47 @@ async def test_high_contention_20_workers_respects_10_channel_limit(
     assert 1 <= len(claimed) <= 10
     assert len(set(msg_ids)) == len(msg_ids)
     assert len(set(channel_ids)) == len(channel_ids)
+
+
+async def test_live_queue_depth_and_drain_to_zero(any_backend: RabbitQueueBackend) -> None:
+    """Queue depths and status counts must reflect live broker state without RobustChannel cache."""
+    backend = any_backend
+
+    # Prime passive queue inspection when queues are empty (previously froze RobustChannel cache!)
+    snap0 = await backend.get_snapshot()
+    counts0 = await backend.get_status_counts()
+    assert snap0.bulk_queue_depth == 0
+    assert counts0.get("queued", 0) == 0
+    assert counts0.get("processing", 0) == 0
+
+    await backend.enqueue_batch(_msgs(account_id=3, count=5))
+    snap1 = await backend.get_snapshot()
+    counts1 = await backend.get_status_counts()
+    assert snap1.bulk_queue_depth == 5
+    assert counts1.get("queued", 0) == 5
+
+    c1 = await backend.claim_next("w-drain-1", LEASE, tx_reserved_channels=2)
+    c2 = await backend.claim_next("w-drain-2", LEASE, tx_reserved_channels=2)
+    assert c1 is not None and c2 is not None
+
+    snap2 = await backend.get_snapshot()
+    counts2 = await backend.get_status_counts()
+    assert snap2.bulk_queue_depth == 3
+    assert counts2.get("queued", 0) == 3
+    assert counts2.get("processing", 0) == 2
+
+    assert await backend.ack(c1.message_id, c1.channel_id, "w-drain-1") is True
+    assert await backend.ack(c2.message_id, c2.channel_id, "w-drain-2") is True
+
+    for idx in range(3):
+        c = await backend.claim_next(f"w-drain-rest-{idx}", LEASE, tx_reserved_channels=2)
+        assert c is not None
+        assert await backend.ack(c.message_id, c.channel_id, f"w-drain-rest-{idx}") is True
+
+    snap_end = await backend.get_snapshot()
+    counts_end = await backend.get_status_counts()
+    assert snap_end.bulk_queue_depth == 0
+    assert counts_end.get("queued", 0) == 0
+    assert counts_end.get("scheduled", 0) == 0
+    assert counts_end.get("processing", 0) == 0
+    assert counts_end.get("sent", 0) == 5
