@@ -568,7 +568,7 @@ class RabbitQueueBackend:
             tentative_key: tuple[int, Lane] | None = None
 
             try:
-                # Loop only iterates >1 time if we bypass a dedicated channel token whose owner is idle
+                # Loops >1 time only if bypassing a dedicated token whose owner is idle
                 while True:
                     tok = await token_q.get(no_ack=False, fail=False)
                     if tok is None:
@@ -596,7 +596,7 @@ class RabbitQueueBackend:
                             chosen_channel_id = channel_id
                             break
 
-                    # If this token was dedicated to an idle account, set it aside and try a shared token
+                    # Bypass idle dedicated token and try a shared token instead
                     if dedicated_id is not None:
                         skipped_tokens.append(tok)
                         continue
@@ -621,7 +621,7 @@ class RabbitQueueBackend:
                 now = datetime.now(UTC)
                 lease_until = now + lease_duration
                 base_attempts = int(payload.get("attempts", 0))
-                # AMQP redelivered=True indicates crash/channel-drop redelivery of an in-flight attempt
+                # AMQP redelivered=True indicates crash/channel-drop redelivery
                 attempts = base_attempts + 2 if sms_msg.redelivered else base_attempts + 1
 
                 message_id = int(payload["message_id"])

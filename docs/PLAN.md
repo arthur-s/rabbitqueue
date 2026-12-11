@@ -27,10 +27,10 @@
 ## 2. Этапы реализации
 
 - [x] **Этап 1:** Скелетон проекта, Docker Compose (`rabbitmq:3-management-alpine` + `--profile distributed`), `rabbitmq.conf`, `Dockerfile`, `Makefile`, `pyproject.toml`, документация.
-- [ ] **Этап 2:** Конфигурация (`config.py`), доменные модели (`models.py`), 17 аккаунтов (`accounts.py`), перенос `loadgen/`, `worker/gateway.py`, `telemetry/schema.py`.
-- [ ] **Этап 3:** Брокерный слой `broker/` (`connection.py`, `management.py`, `protocol.py`, `state.py`, `topology.py`, `repository.py`) с режимами `tiered` и `per-tenant`, Token Queue `sms.channels.tokens`, TTL/DLX и ленивой отменой.
-- [ ] **Этап 4:** Воркеры (`worker/runner.py`), maintenance (`RetryRouter` + `Reaper`), телеметрия (`collector.py`, `dashboard.py`, `reporter.py` с 2/3-way `compare`) и CLI (`cli.py`).
-- [ ] **Этап 5:** Быстрые автотесты `pytest` (обе топологии, TTL/DLX, отмена, crash/zombie, лимит каналов, отчёты + `compare`), проверка `ruff` и сборка Docker-образа.
+- [x] **Этап 2:** Конфигурация (`config.py`), доменные модели (`models.py`), 17 аккаунтов (`accounts.py`), перенос `loadgen/`, `worker/gateway.py`, `telemetry/schema.py`.
+- [x] **Этап 3:** Брокерный слой `broker/` (`connection.py`, `management.py`, `protocol.py`, `state.py`, `topology.py`, `repository.py`) с режимами `tiered` и `per-tenant`, Token Queue `sms.channels.tokens`, TTL/DLX и ленивой отменой.
+- [x] **Этап 4:** Воркеры (`worker/runner.py`), maintenance (`RetryRouter` + `Reaper`), телеметрия (`collector.py`, `dashboard.py`, `reporter.py` с 2/3-way `compare`) и CLI (`cli.py`).
+- [x] **Этап 5:** Быстрые автотесты `pytest` (обе топологии, TTL/DLX, отмена, crash/zombie, лимит каналов, отчёты + `compare`), проверка `ruff` и сборка Docker-образа.
 
 ---
 

@@ -743,7 +743,7 @@ def compare_runs(
     run_c: Path | None = typer.Option(
         None,
         "--run-c",
-        help="Optional third benchmark run directory (e.g. rabbitqueue per-tenant) for 3-way compare.",
+        help="Optional 3rd run directory (e.g. rabbitqueue per-tenant) for 3-way compare.",
     ),
     output_dir: Path = typer.Option(
         Path("results/comparison"),

@@ -57,7 +57,9 @@ class RunMetadata(BaseModel):
     schema_version: str = "1.0"
     run_id: str
     backend: str = Field(
-        description="Queue engine identifier: 'postgres', 'rabbitmq-tiered', or 'rabbitmq-per-tenant'."
+        description=(
+            "Queue engine identifier: 'postgres', 'rabbitmq-tiered', or 'rabbitmq-per-tenant'."
+        )
     )
     topology: str | None = Field(
         default=None,

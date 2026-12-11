@@ -164,9 +164,7 @@ class SchedulerState:
             in_flight = self._effective_in_flight(acct_id)
             eff_vtime = max(self.vtime_by_account.get(acct_id, 0.0), self.sys_vtime)
 
-            if dedicated_account_id is not None:
-                tier_rank = 0
-            elif (
+            if dedicated_account_id is not None or (
                 lane == Lane.TRANSACTIONAL
                 and global_tx < tx_reserved_channels
                 and in_flight < acct.max_channels
