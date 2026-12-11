@@ -1,0 +1,97 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: rabbitqueue-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-rabbitqueue}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-rabbitqueue}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    ports:
+      - "${RABBITMQ_PORT:-5673}:5672"
+      - "${RABBITMQ_MGMT_PORT:-15673}:15672"
+    volumes:
+      - rabbitqueue_data:/var/lib/rabbitmq
+      - ./docker/rabbitmq.conf:/etc/rabbitmq/conf.d/20-rabbitqueue.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_running"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # ----------------------------------------------------------------------------
+  # Optional distributed multi-container mode:
+  #   docker compose --profile distributed up -d --build --scale worker=3
+  # ----------------------------------------------------------------------------
+  broker-init:
+    image: rabbitqueue:local
+    build: .
+    profiles: ["distributed"]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITQUEUE_AMQP_URL: amqp://${RABBITMQ_USER:-rabbitqueue}:${RABBITMQ_PASSWORD:-rabbitqueue}@rabbitmq:5672/
+      RABBITQUEUE_MANAGEMENT_URL: http://rabbitmq:15672/api
+      RABBITQUEUE_MANAGEMENT_USER: ${RABBITMQ_USER:-rabbitqueue}
+      RABBITQUEUE_MANAGEMENT_PASSWORD: ${RABBITMQ_PASSWORD:-rabbitqueue}
+      RABBITQUEUE_TOPOLOGY: ${RABBITQUEUE_TOPOLOGY:-tiered}
+      RABBITQUEUE_CHANNELS: ${RABBITQUEUE_CHANNELS:-10}
+      RABBITQUEUE_RETRY_BASE_BACKOFF_SECONDS: ${RABBITQUEUE_RETRY_BASE_BACKOFF_SECONDS:-5.0}
+    command: ["broker", "init"]
+    restart: "no"
+
+  maintenance:
+    image: rabbitqueue:local
+    build: .
+    profiles: ["distributed"]
+    depends_on:
+      broker-init:
+        condition: service_completed_successfully
+    environment:
+      RABBITQUEUE_AMQP_URL: amqp://${RABBITMQ_USER:-rabbitqueue}:${RABBITMQ_PASSWORD:-rabbitqueue}@rabbitmq:5672/
+      RABBITQUEUE_MANAGEMENT_URL: http://rabbitmq:15672/api
+      RABBITQUEUE_MANAGEMENT_USER: ${RABBITMQ_USER:-rabbitqueue}
+      RABBITQUEUE_MANAGEMENT_PASSWORD: ${RABBITMQ_PASSWORD:-rabbitqueue}
+      RABBITQUEUE_TOPOLOGY: ${RABBITQUEUE_TOPOLOGY:-tiered}
+      RABBITQUEUE_CHANNELS: ${RABBITQUEUE_CHANNELS:-10}
+      RABBITQUEUE_RETRY_BASE_BACKOFF_SECONDS: ${RABBITQUEUE_RETRY_BASE_BACKOFF_SECONDS:-5.0}
+      RABBITQUEUE_REAPER_INTERVAL_SECONDS: ${RABBITQUEUE_REAPER_INTERVAL_SECONDS:-5.0}
+    command: ["maintenance"]
+    restart: unless-stopped
+
+  worker:
+    image: rabbitqueue:local
+    build: .
+    profiles: ["distributed"]
+    depends_on:
+      broker-init:
+        condition: service_completed_successfully
+    environment:
+      RABBITQUEUE_AMQP_URL: amqp://${RABBITMQ_USER:-rabbitqueue}:${RABBITMQ_PASSWORD:-rabbitqueue}@rabbitmq:5672/
+      RABBITQUEUE_MANAGEMENT_URL: http://rabbitmq:15672/api
+      RABBITQUEUE_MANAGEMENT_USER: ${RABBITMQ_USER:-rabbitqueue}
+      RABBITQUEUE_MANAGEMENT_PASSWORD: ${RABBITMQ_PASSWORD:-rabbitqueue}
+      RABBITQUEUE_TOPOLOGY: ${RABBITQUEUE_TOPOLOGY:-tiered}
+      RABBITQUEUE_PREFETCH_COUNT: ${RABBITQUEUE_PREFETCH_COUNT:-1}
+      RABBITQUEUE_CHANNELS: ${RABBITQUEUE_CHANNELS:-10}
+      RABBITQUEUE_TX_RESERVED_CHANNELS: ${RABBITQUEUE_TX_RESERVED_CHANNELS:-auto}
+      RABBITQUEUE_VIP1_GUARANTEED_CHANNELS: ${RABBITQUEUE_VIP1_GUARANTEED_CHANNELS:-auto}
+      RABBITQUEUE_VIP2_GUARANTEED_CHANNELS: ${RABBITQUEUE_VIP2_GUARANTEED_CHANNELS:-auto}
+      RABBITQUEUE_STANDARD_MAX_CHANNELS: ${RABBITQUEUE_STANDARD_MAX_CHANNELS:-auto}
+      RABBITQUEUE_BURST_ALLOWED: ${RABBITQUEUE_BURST_ALLOWED:-true}
+      RABBITQUEUE_LEASE_SECONDS: ${RABBITQUEUE_LEASE_SECONDS:-30}
+      RABBITQUEUE_RETRY_BASE_BACKOFF_SECONDS: ${RABBITQUEUE_RETRY_BASE_BACKOFF_SECONDS:-5.0}
+      RABBITQUEUE_GATEWAY_MEAN_LATENCY_MS: ${RABBITQUEUE_GATEWAY_MEAN_LATENCY_MS:-2000}
+      RABBITQUEUE_GATEWAY_LATENCY_JITTER_PCT: ${RABBITQUEUE_GATEWAY_LATENCY_JITTER_PCT:-0.25}
+      RABBITQUEUE_GATEWAY_TRANSIENT_ERROR_RATE: ${RABBITQUEUE_GATEWAY_TRANSIENT_ERROR_RATE:-0.02}
+      RABBITQUEUE_GATEWAY_PERMANENT_ERROR_RATE: ${RABBITQUEUE_GATEWAY_PERMANENT_ERROR_RATE:-0.005}
+    command:
+      - "worker"
+      - "--concurrency"
+      - "${RABBITQUEUE_DISTRIBUTED_WORKER_CONCURRENCY:-5}"
+      - "--no-with-maintenance"
+    restart: unless-stopped
+
+volumes:
+  rabbitqueue_data:

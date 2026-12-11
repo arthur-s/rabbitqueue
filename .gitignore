@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Environment
+.env
+.env.local
+
+# Local benchmark runs (keep directory tracked via .gitkeep, commit curated reports separately)
+results/runs/
+results/comparison/
+
+# OS & Editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
